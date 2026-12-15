@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ar-EG" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>تقدير الخام</title>
+<link rel="stylesheet" href="styles.css">
+<script defer src="xlsx.full.min.js"></script>
+<script defer src="app-core.js"></script>
+<script defer src="app-ui.js"></script>
+<script defer src="app-settings.js"></script>
+<script defer src="app-export.js"></script>
+</head>
+<body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+  <symbol id="icon-ore" viewBox="0 0 24 24"><path d="M12 3.2 15.4 7v9.4L12 20.8 8.6 16.4V7z"/><path d="M8.6 7 12 9.4 15.4 7M12 9.4v11.4"/><path d="M5.4 11.6 7.6 14v5l-2.2-1.6zM18.6 11.6 16.4 14v5l2.2-1.6z"/></symbol>
+  <symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/><circle cx="9.5" cy="7" r="1.85"/><circle cx="15" cy="12" r="1.85"/><circle cx="9.5" cy="17" r="1.85"/></symbol>
+  <symbol id="icon-share" viewBox="0 0 24 24"><circle cx="17.2" cy="5.8" r="2.4"/><circle cx="6.8" cy="12" r="2.4"/><circle cx="17.2" cy="18.2" r="2.4"/><path d="M8.9 10.9 15.1 6.9M8.9 13.1l6.2 4"/></symbol>
+  <symbol id="icon-whatsapp" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></symbol>
+  <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="icon-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/></symbol>
+  <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 20V9m5 11V4m5 16v-7m5 7V7"/></symbol>
+  <symbol id="icon-cal" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M4 10h16M8 4v4m8-4v4"/></symbol>
+  <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2.5v2m0 15v2m9.5-9.5h-2m-15 0h-2m16.2-6.7-1.4 1.4M6.7 17.3l-1.4 1.4m13.4 0-1.4-1.4M6.7 6.7 5.3 5.3"/></symbol>
+  <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M19.8 14.4A8.5 8.5 0 0 1 9.6 4.2a8.5 8.5 0 1 0 10.2 10.2Z"/></symbol>
+  <symbol id="icon-theme-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="icon-prev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="icon-next" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
+  <symbol id="icon-export" viewBox="0 0 24 24"><path d="M12 15V4m-4 4 4-4 4 4M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="icon-import" viewBox="0 0 24 24"><path d="M12 4v11m-4-4 4 4 4-4M5 19h14"/></symbol>
+  <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m13.5 6 4.5 4.5M4 20l4.7-1 11-11a2.1 2.1 0 0 0-3.7-3.7l-11 11z"/></symbol>
+  <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16m-10 4v5m4-5v5M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+  <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4.5V10h-5.5"/></symbol>
+  <symbol id="icon-warning" viewBox="0 0 24 24"><path d="M10.5 5 3.7 17a1.5 1.5 0 0 0 1.3 2.3h14a1.5 1.5 0 0 0 1.3-2.3L13.5 5a1.7 1.7 0 0 0-3 0Z"/><path d="M12 9v4m0 3h.01"/></symbol>
+  <symbol id="icon-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="icon-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</defs></svg>
+
+<div class="app" id="app">
+<header class="header">
+  <div class="brand"><span class="app-icon"><svg><use href="#icon-ore"/></svg></span><div><h1 id="app-title">تقدير الخام</h1><p id="app-sub">تقدير إنتاج الخام بالطن</p></div></div>
+  <div class="header-actions">
+    <button type="button" id="theme-btn" class="icon-btn" aria-label="المظهر: تلقائي" title="المظهر: تلقائي"><svg><use href="#icon-theme-auto"/></svg></button>
+    <button type="button" id="save-share" class="icon-btn" aria-label="حفظ ومشاركة ملف الإكسل" title="حفظ ومشاركة"><svg><use href="#icon-share"/></svg></button>
+    <button type="button" id="settings" class="icon-btn" aria-label="الإعدادات"><svg><use href="#icon-settings"/></svg></button>
+  </div>
+</header>
+
+<div class="tabs" role="tablist" aria-label="صفحات التطبيق">
+  <button id="tab-bench" type="button" role="tab" aria-controls="bench" aria-selected="true"><svg><use href="#icon-ore"/></svg> تسجيل الخام</button>
+  <button id="tab-benches" type="button" role="tab" aria-controls="benches" aria-selected="false"><svg><use href="#icon-list"/></svg> ميادين العمل</button>
+  <button id="tab-totals" type="button" role="tab" aria-controls="totals" aria-selected="false"><svg><use href="#icon-chart"/></svg> الإجماليات</button>
+</div>
+
+<main>
+<section id="bench" role="tabpanel" aria-labelledby="tab-bench">
+  <form id="entry-form" novalidate>
+  <div class="card form-card">
+    <div class="card-heading"><h2>تسجيل الخام من ميدان العمل</h2><p>اختار نوع الخام، وبعده العامل والكمية بالطن، وبعدين الميدان والجودة.</p></div>
+    <fieldset class="shift"><legend class="field-label">نوع الخام</legend><div class="segments" id="type-seg"></div></fieldset>
+    <label class="field-label" for="worker">العامل</label>
+    <div class="field"><svg><use href="#icon-user"/></svg><input id="worker" type="text" autocomplete="off" placeholder="اسم العامل" aria-describedby="worker-suggest worker-warn"></div>
+    <div class="name-warn-box" id="worker-warn" role="status" hidden></div>
+    <div class="replace-bar" id="replace-bar" role="status" hidden></div>
+    <div class="chips suggest" id="worker-suggest" hidden></div>
+    <label class="field-label" for="tons">الكمية (طن)</label>
+    <div class="field tons-field"><input id="tons" type="text" inputmode="decimal" autocomplete="off" placeholder="مثلاً ٢٠"></div>
+    <fieldset class="shift"><legend class="field-label">ميدان العمل</legend>
+      <button type="button" class="bench-pick" id="bench-pick" aria-expanded="false" aria-haspopup="listbox">
+        <span id="bench-pick-label">لسه مختارناش ميدان العمل</span>
+        <svg class="bench-pick-caret" aria-hidden="true"><use href="#icon-down"/></svg>
+      </button>
+    </fieldset>
+    <fieldset class="chips-field"><legend class="field-label">الجودة (اختياري)</legend>
+      <div class="chips-line">
+        <div class="chips" id="quality-chips"></div>
+        <button type="button" class="chip quality-add" id="quality-add-toggle" aria-expanded="false" aria-controls="quality-input-wrap">+ جودة جديدة</button>
+      </div>
+      <div class="field" id="quality-input-wrap" hidden><input id="quality" type="text" autocomplete="off" placeholder="اكتب جودة جديدة"></div>
+    </fieldset>
+    <p class="message error" id="add-error" role="alert" hidden></p>
+    <button type="submit" id="add-row" class="primary"><svg><use href="#icon-check"/></svg> حفظ في الميدان</button>
+    <p class="saved-flash" id="saved-flash" role="status" hidden><svg aria-hidden="true"><use href="#icon-check"/></svg> تم الحفظ</p>
+    <p class="save-summary" id="add-summary" aria-live="polite"></p>
+  </div>
+  </form>
+</section>
+
+<section id="benches" role="tabpanel" aria-labelledby="tab-benches" hidden>
+  <div id="benches-view"></div>
+</section>
+
+<section id="totals" role="tabpanel" aria-labelledby="tab-totals" hidden>
+  <div id="totals-view"></div>
+</section>
+</main>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title"><div class="sheet-body" id="sheet-body">
+  <div class="sheet-drag" id="sheet-drag"><span></span></div>
+  <div class="sheet-header"><h2 id="sheet-title"></h2><button type="button" id="sheet-close" class="icon-btn" aria-label="إغلاق"><svg><use href="#icon-close"/></svg></button></div>
+  <div id="sheet-content"></div>
+</div></dialog>
+</body>
+</html>

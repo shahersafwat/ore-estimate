@@ -1,0 +1,27 @@
+import puppeteer from '/downloads/ore-app/node_modules/puppeteer-core/lib/esm/puppeteer/puppeteer-core.js';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+const ROOT='/tmp/apk-assets/';
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf'};
+const server=createServer(async(req,res)=>{const u=req.url.split('?')[0];const p=ROOT+(u==='/'?'index.html':u.replace(/^\//,''));
+ try{const b=await readFile(p);res.writeHead(200,{'Content-Type':types[p.slice(p.lastIndexOf('.'))]||'application/octet-stream'});res.end(b);}catch(e){res.writeHead(404);res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const port=server.address().port;
+const browser=await puppeteer.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+const p=await browser.newPage();
+await p.setViewport({width:393,height:800,isMobile:true,hasTouch:true,deviceScaleFactor:2});
+await p.goto(`http://127.0.0.1:${port}/index.html`,{waitUntil:'load'});
+await p.evaluate(()=>{
+  window.__log=[];
+  document.addEventListener('pointerdown',e=>window.__log.push('pd:'+(e.target.id||e.target.className||e.target.tagName)),true);
+  document.addEventListener('pointerup',e=>window.__log.push('pu:'+(e.target.id||e.target.className||e.target.tagName)),true);
+  document.addEventListener('click',e=>window.__log.push('cl:'+(e.target.id||e.target.className||e.target.tagName)),true);
+  document.getElementById('bench-pick').click();
+});
+await new Promise(r=>setTimeout(r,250));
+const box = await p.evaluate(()=>{const d=document.getElementById('sheet');const r=d.getBoundingClientRect();return {open:d.open, top:Math.round(r.top), h:Math.round(r.height), vh:window.innerHeight};});
+console.log('sheet', JSON.stringify(box));
+await p.touchscreen.tap(200, 40);
+await new Promise(r=>setTimeout(r,300));
+console.log('after tap', JSON.stringify(await p.evaluate(()=>({open:document.getElementById('sheet').open, log:window.__log}))));
+await browser.close(); server.close();
