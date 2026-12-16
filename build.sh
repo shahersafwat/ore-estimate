@@ -23,6 +23,7 @@ PY
 echo "== aapt2 compile/link"
 $BT/aapt2 compile --dir "$R/res" -o "$OUT/res.zip"
 $BT/aapt2 link -o "$OUT/base.apk" -I "$AJAR" --manifest "$OUT/AndroidManifest.xml" \
+  -A "$R/assets" \
   -R "$OUT/res.zip" --java "$OUT/gen" --min-sdk-version 24 --target-sdk-version 34 --auto-add-overlay
 echo "== javac"
 find "$R/src" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"

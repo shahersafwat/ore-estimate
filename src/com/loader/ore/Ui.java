@@ -29,13 +29,22 @@ public class Ui {
     public final float d;
     public boolean dark;
     public int bg, surface, surf2, ink, ink2, line, accent, soft, onAccent, danger, dangerSoft, dupBg, dupInk;
+    /** A surface one step above the card, for a fill that has to read against the card itself. */
+    public int raised;
+    /** The quiet grey for secondary marks: the unit inside a pill, the tag, the delete glyph. */
+    public int quiet;
+    /** The faint gold hairline that edges the cards and the fields. */
+    public int edge;
     /** The cream tile in the totals tab, derived from whatever accent is stored. */
     public int cream, creamInk, creamLabel;
+    /** The ore-type tile in the totals tab: a gold tint on the dark theme, cream on the light one,
+     *  so the tile belongs to the same surface scale as the card instead of glowing above it. */
+    public int tileBg, tileInk, tileLabel;
     /** Tonnages: the accent, except when the accent is the red swatch, so a number never reads as a warning. */
     public int figures;
 
     private static final String[][] ACCENTS = {
-            {"amber", "#a85a10", "#fdf0e2", "#e0a85a"},
+            {"amber", "#8A5A0B", "#FBEEDC", "#E8A838"},
             {"indigo", "#4a5578", "#eceef5", "#8f9ce0"},
             {"green", "#0f7a5f", "#e8f3ef", "#5fae92"},
             {"blue", "#1d5fa8", "#e6eefa", "#5aa0ec"},
@@ -48,7 +57,7 @@ public class Ui {
         this.act = a;
         this.dark = dark;
         this.d = a.getResources().getDisplayMetrics().density;
-        String[] acc = ACCENTS[4];
+        String[] acc = ACCENTS[0];
         for (String[] x : ACCENTS) if (x[0].equals(accentKey)) acc = x;
         if (dark) {
             accent = Color.parseColor(acc[3]);
@@ -58,38 +67,52 @@ public class Ui {
                whichever colour he picks and the accent only marks what is actionable or selected.
                Measured on these greys: ink 13.0:1 on a card and 11.0:1 on a raised surface, secondary
                8.6:1 and 7.2:1, divider 1.7:1, teal accent 7.1:1 and red accent 5.1:1 on a card. */
-            bg = Color.parseColor("#1B1B1B");
-            surface = Color.parseColor("#262626");
-            surf2 = Color.parseColor("#323232");
-            line = Color.parseColor("#4A4A4A");
-            ink = Color.parseColor("#E9EFEF");
-            ink2 = Color.parseColor("#B9C5C6");
+            /* Warm obsidian: a brown-black backdrop, cards a step warmer and lighter, and a gold accent.
+               Measured on these tones: ink 13.2:1 on a card, secondary 8.1:1, quiet 4.7:1, gold 7.6:1,
+               and the dark text on a gold fill 9.0:1. */
+            bg = Color.parseColor("#171310");
+            surface = Color.parseColor("#262017");
+            surf2 = Color.parseColor("#2E271C");
+            line = Color.parseColor("#3A3126");
+            ink = Color.parseColor("#F2EADC");
+            ink2 = Color.parseColor("#B7A992");
             soft = mix(accent, surface, 0.70f);
-            onAccent = mix(accent, Color.BLACK, 0.80f);
+            onAccent = Color.parseColor("#14100A");
             /* Red can be the accent, and a delete must never look like the brand colour: for that one
                accent danger shifts to a burnt orange. Every other accent keeps the plain danger red. */
-            danger = Color.parseColor("red".equals(accentKey) ? "#FF8A5B" : "#F07A70");
+            danger = Color.parseColor("red".equals(accentKey) ? "#FF8A5B" : "#E4694F");
             dangerSoft = mix(danger, surface, 0.84f);
-            dupInk = Color.parseColor("#E8BC8A");
+            dupInk = Color.parseColor("#E8C98A");
             dupBg = mix(dupInk, surface, 0.86f);
+            raised = Color.parseColor("#332B20");
+            quiet = Color.parseColor("#A79A80");
+            edge = Color.parseColor("#4A3A20");
         } else {
-            bg = Color.parseColor("#F6F7F8");
+            /* Warm paper for the light theme: the same family as the dark one, not a cold grey.
+               Measured: ink 16.1:1 on white, secondary 5.9:1, quiet 5.1:1, gold 5.6:1, white on gold 5.6:1. */
+            bg = Color.parseColor("#FAF5EC");
             surface = Color.parseColor("#FFFFFF");
-            surf2 = Color.parseColor("#EEF1F2");
-            ink = Color.parseColor("#111A1C");
-            ink2 = Color.parseColor("#5B6B6E");
-            line = Color.parseColor("#DDE5E6");
+            surf2 = Color.parseColor("#F4EDE0");
+            ink = Color.parseColor("#1A150E");
+            ink2 = Color.parseColor("#6E6353");
+            line = Color.parseColor("#E6DBC7");
             accent = Color.parseColor(acc[1]);
             soft = Color.parseColor(acc[2]);
             onAccent = Color.WHITE;
-            danger = Color.parseColor("red".equals(accentKey) ? "#C2410C" : "#C0392B");
-            dangerSoft = Color.parseColor("#FBEAE8");
+            danger = Color.parseColor("red".equals(accentKey) ? "#C2410C" : "#B3452C");
+            dangerSoft = Color.parseColor("#FBE9E2");
             dupBg = Color.parseColor("#FDF1E7");
             dupInk = Color.parseColor("#8A5310");
+            raised = Color.parseColor("#EFE6D6");
+            quiet = Color.parseColor("#7A6E5C");
+            edge = Color.parseColor("#E8D6AE");
         }
         cream = mix(accent, Color.WHITE, 0.85f);
         creamInk = mix(accent, Color.BLACK, 0.78f);
         creamLabel = mix(accent, Color.BLACK, 0.42f);
+        tileBg = dark ? mix(accent, surface, 0.86f) : cream;
+        tileInk = dark ? accent : creamInk;
+        tileLabel = dark ? quiet : creamLabel;
         figures = "red".equals(accentKey) ? ink : accent;
     }
 
@@ -114,7 +137,7 @@ public class Ui {
         return g;
     }
     /** Card background: a hairline in dark so the card separates from the page. */
-    public Drawable cardBg() { return dark ? round(surface, 16, line, 1f) : round(surface, 16); }
+    public Drawable cardBg() { return round(surface, 24, edge, 1f); }
     public GradientDrawable topRound(int fill, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.RECTANGLE);
@@ -128,13 +151,38 @@ public class Ui {
     }
     public int rippleColor() { return dark ? 0x33FFFFFF : 0x22000000; }
 
+    /** The app's backdrop: a soft vertical shift instead of one flat slab, so the screens sit on
+     *  something with a little depth. A fresh instance each time, since a Drawable has one owner. */
+    public Drawable backdrop() {
+        return new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, dark
+                ? new int[]{Color.parseColor("#1D1811"), Color.parseColor("#120F0A")}
+                : new int[]{Color.parseColor("#FCF8F1"), Color.parseColor("#F5EEE2")});
+    }
+
     /* ---------- text ---------- */
+    /** The app's own Arabic face, carried inside the APK: it is never fetched at runtime, because the
+     *  app is used in the field with no network. Falls back to the system face if the file is missing. */
+    private android.graphics.Typeface tfRegular, tfMedium, tfBold;
+    private android.graphics.Typeface face(String file) {
+        try { return android.graphics.Typeface.createFromAsset(act.getAssets(), "fonts/" + file); }
+        catch (Exception e) { return null; }
+    }
+    public android.graphics.Typeface typeface(boolean bold) {
+        if (tfRegular == null) {
+            tfRegular = face("IBMPlexSansArabic-Regular.ttf");
+            tfMedium = face("IBMPlexSansArabic-Medium.ttf");
+            tfBold = face("IBMPlexSansArabic-Bold.ttf");
+        }
+        android.graphics.Typeface t = bold ? tfBold : tfRegular;
+        if (t == null) t = bold ? tfMedium : tfRegular;
+        return t != null ? t : android.graphics.Typeface.DEFAULT;
+    }
     public TextView text(String s, float sp, int color, boolean bold) {
         TextView t = new TextView(act);
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        t.setTypeface(typeface(bold));
         t.setLineSpacing(dp(2), 1f);
         return t;
     }
@@ -188,17 +236,21 @@ public class Ui {
 
     /* ---------- widgets ---------- */
     public TextView chip(String s, boolean on, View.OnClickListener click) {
-        TextView t = text(s, 12.5f, on ? accent : ink, on);
+        TextView t = text(s, 12.5f, on ? accent : ink2, on);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(12), dp(7), dp(12), dp(7));
-        t.setBackground(press(round(on ? soft : surface, 999, on ? accent : line, 1.3f), rippleColor()));
+        t.setPadding(dp(14), dp(8), dp(14), dp(8));
+        t.setBackground(press(round(on ? Color.TRANSPARENT : surf2, 999, on ? accent : 0, 1.4f), rippleColor()));
         if (click != null) t.setOnClickListener(click);
         return t;
     }
 
     /** A weight: the number carries the line and the unit is a small suffix tucked against it. */
     public TextView amount(String number, String unit, float numSp, float unitSp, int numColor, int unitColor) {
-        String full = number + "\u2009" + unit;
+        return amount(number, unit, numSp, unitSp, numColor, unitColor, "\u2009");
+    }
+    /** The same, with the space between the figure and its unit chosen by the caller. */
+    public TextView amount(String number, String unit, float numSp, float unitSp, int numColor, int unitColor, String space) {
+        String full = number + space + unit;
         android.text.SpannableString sp = new android.text.SpannableString(full);
         int from = number.length();
         sp.setSpan(new android.text.style.RelativeSizeSpan(unitSp / numSp), from, full.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -212,9 +264,9 @@ public class Ui {
     public LinearLayout button(String s, int iconRes, int style, View.OnClickListener click) {
         LinearLayout box = row();
         box.setGravity(Gravity.CENTER);
-        box.setMinimumHeight(dp(50));
+        box.setMinimumHeight(dp(48));
         box.setPadding(dp(16), 0, dp(16), 0);
-        int textColor = style == 0 ? onAccent : (style == 3 ? danger : ink);
+        int textColor = style == 0 ? onAccent : (style == 3 ? danger : (style == 2 && dark ? Color.parseColor("#14100A") : ink));
         int fill, strokeColor = 0;
         float strokeW = 0;
         if (style == 0) fill = accent;
@@ -261,6 +313,17 @@ public class Ui {
         return t;
     }
 
+
+    /** True while the phone is allowed to animate. Android's "remove animations" sets the animator
+     *  duration scale to zero, and the app then changes screens with no motion at all. */
+    public boolean animsOn() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) return false;
+            float sc = android.provider.Settings.Global.getFloat(act.getContentResolver(),
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            return sc > 0f;
+        } catch (Exception e) { return true; }
+    }
 
     /** Wraps children onto new rows, right to left for RTL. Used for chips. */
     public static class Flow extends ViewGroup {
@@ -339,6 +402,7 @@ public class Ui {
         private final LinearLayout root;
         private final ScrollView scroll;
         private boolean dismissed;
+        private View scrim;
         private float dragStartY;
         private boolean dragging;
 
@@ -379,7 +443,7 @@ public class Ui {
             installDrag(scroll, true);
             FrameLayout wrap = new FrameLayout(act);
             wrap.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-            View scrim = new View(act);
+            scrim = new View(act);
             scrim.setBackgroundColor(0x73000000);
             scrim.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { dismiss(); }
@@ -491,6 +555,17 @@ public class Ui {
         }
         public void show() {
             dlg.show();
+            /* The same 240ms rise the screens use, so every surface in the app arrives the same way. */
+            if (animsOn()) {
+                root.setTranslationY(uiDp(72));
+                root.setAlpha(0.5f);
+                root.animate().translationY(0f).alpha(1f).setDuration(240)
+                        .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+                if (scrim != null) {
+                    scrim.setAlpha(0f);
+                    scrim.animate().alpha(1f).setDuration(200).start();
+                }
+            }
             final android.util.DisplayMetrics dm = act.getResources().getDisplayMetrics();
             final int max = (int) (dm.heightPixels * 0.86f);
             root.getViewTreeObserver().addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
@@ -507,7 +582,16 @@ public class Ui {
             });
         }
         private int uiDp(float v) { return Math.round(v * d); }
-        public void dismiss() { if (dlg.isShowing()) dlg.dismiss(); }
+        public void dismiss() {
+            if (!dlg.isShowing()) return;
+            /* Already on its way out from a drag: let that finish instead of animating twice. */
+            if (!animsOn() || root.getTranslationY() >= root.getHeight() - uiDp(1)) { dlg.dismiss(); return; }
+            root.animate().translationY(root.getHeight()).alpha(0f).setDuration(180)
+                    .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                    .withEndAction(new Runnable() {
+                        @Override public void run() { if (dlg.isShowing()) dlg.dismiss(); }
+                    }).start();
+        }
     }
 
     /** The activity sets this to refresh after any sheet closes. */

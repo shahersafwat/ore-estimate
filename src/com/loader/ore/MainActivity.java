@@ -209,12 +209,14 @@ public class MainActivity extends Activity {
         applyThemeColors();
         root = new FrameLayout(this);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.setBackgroundColor(ui.bg);
+        root.setBackground(ui.backdrop());
 
         LinearLayout col = ui.column();
         col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         col.setBackgroundColor(ui.bg);
-        col.addView(appBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(62)));
+        /* The bar grows with its own text: at a large system font the title needs a second line, and a
+           fixed 62dp height would clip it. */
+        col.addView(appBar(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         contentArea = new FrameLayout(this);
         col.addView(contentArea, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -229,40 +231,45 @@ public class MainActivity extends Activity {
 
         entryScroll = new ScrollView(this);
         entryScroll.setFillViewport(true);
-        entryScroll.setBackgroundColor(ui.bg);
+        entryScroll.setBackground(ui.backdrop());
         entryScroll.addView(buildEntry());
         benchesScroll = new ScrollView(this);
         benchesScroll.setFillViewport(true);
-        benchesScroll.setBackgroundColor(ui.bg);
+        benchesScroll.setBackground(ui.backdrop());
         totalsScroll = new ScrollView(this);
         totalsScroll.setFillViewport(true);
-        totalsScroll.setBackgroundColor(ui.bg);
+        totalsScroll.setBackground(ui.backdrop());
         contentArea.addView(entryScroll);
         contentArea.addView(benchesScroll);
         contentArea.addView(totalsScroll);
         buildNav();
+        screensReady = false;
         showTab(tab);
+        screensReady = true;
     }
 
     View appBar() {
         LinearLayout bar = ui.row();
+        bar.setMinimumHeight(ui.dp(62));
         bar.setBackgroundColor(ui.surface);
-        bar.setPaddingRelative(ui.dp(14), 0, ui.dp(6), 0);
+        bar.setPaddingRelative(ui.dp(14), ui.dp(6), ui.dp(6), ui.dp(6));
 
         LinearLayout brand = ui.row();
         LinearLayout badge = ui.column();
-        badge.setBackground(ui.round(ui.surf2, 11));
+        badge.setBackground(ui.round(ui.dark ? 0xFF3A2C12 : 0xFFFBEEDC, 12, ui.edge, 1f));
         badge.setGravity(Gravity.CENTER);
-        badge.addView(ui.icon(R.drawable.ic_ore, ui.ink, 22));
+        badge.addView(ui.icon(R.drawable.ic_ore, ui.accent, 22));
         brand.addView(badge, new LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)));
 
         LinearLayout titles = ui.column();
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.setMarginStart(ui.dp(10));
         titles.setLayoutParams(tlp);
-        /* The app's name comes from the resource, so an English phone shows it in English here too. */
-        titles.addView(ui.text(getString(R.string.app_name), 17f, ui.ink, true));
-        titles.addView(ui.text("تقدير إنتاج الخام بالطن", 11f, ui.ink2, false));
+        /* The name only, always Arabic: the bar is part of the Arabic interface whatever the phone's
+           language is, and the explanation lives in the card below. One line, so the title sits centred
+           against the badge instead of on top of an empty second line. The launcher label is the only
+           thing that follows the device language (res/values-en). */
+        titles.addView(ui.text("تقدير الخام", 17f, ui.ink, true));
         brand.addView(titles);
         bar.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -288,12 +295,29 @@ public class MainActivity extends Activity {
             LinearLayout item = ui.column();
             item.setGravity(Gravity.CENTER);
             item.setPadding(0, ui.dp(6), 0, 0);
+            if (tab == i) {
+                /* The active tab is one gold pill with its icon and label inside it, dark on gold. */
+                LinearLayout gold = ui.row();
+                gold.setGravity(Gravity.CENTER);
+                gold.setBackground(ui.round(ui.accent, 16));
+                gold.setPadding(ui.dp(14), ui.dp(7), ui.dp(14), ui.dp(7));
+                gold.addView(ui.icon(icons[i], ui.onAccent, 19));
+                TextView gl = ui.text(labels[i], 11f, ui.onAccent, true);
+                LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                glp.setMarginStart(ui.dp(7));
+                gold.addView(gl, glp);
+                item.addView(gold, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                item.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { showTab(idx); }
+                });
+                navBar.addView(item, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+                continue;
+            }
             LinearLayout pill = ui.column();
             pill.setGravity(Gravity.CENTER);
-            if (tab == i) pill.setBackground(ui.round(ui.soft, 15));
-            pill.addView(ui.icon(icons[i], tab == i ? ui.accent : ui.ink2, 21));
+            pill.addView(ui.icon(icons[i], ui.ink2, 21));
             item.addView(pill, new LinearLayout.LayoutParams(ui.dp(56), ui.dp(30)));
-            TextView lab = ui.text(labels[i], 11f, tab == i ? ui.accent : ui.ink2, true);
+            TextView lab = ui.text(labels[i], 11f, ui.ink2, true);
             lab.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             llp.topMargin = ui.dp(3);
@@ -305,15 +329,51 @@ public class MainActivity extends Activity {
         }
     }
 
-    void showTab(int idx) {
+    /** Set once the three screens exist, so the first show lands without motion. */
+    boolean screensReady;
+
+    ScrollView screen(int idx) { return idx == 0 ? entryScroll : idx == 1 ? benchesScroll : totalsScroll; }
+
+    void showTab(final int idx) {
+        final ScrollView in = screen(idx);
+        final ScrollView out = screen(tab);
+        final boolean move = screensReady && in != out && ui.animsOn() && contentArea.getWidth() > 0;
+        /* Tabs run right to left in this layout, so the new screen comes in from the side its tab sits on. */
+        final int dir = idx > tab ? -1 : 1;
         tab = idx;
-        entryScroll.setVisibility(idx == 0 ? View.VISIBLE : View.GONE);
-        benchesScroll.setVisibility(idx == 1 ? View.VISIBLE : View.GONE);
-        totalsScroll.setVisibility(idx == 2 ? View.VISIBLE : View.GONE);
         buildNav();
-        renderAll();
-        ScrollView sv = idx == 0 ? entryScroll : idx == 1 ? benchesScroll : totalsScroll;
-        sv.scrollTo(0, 0);
+        if (!move) {
+            for (int i = 0; i < 3; i++) screen(i).setVisibility(i == idx ? View.VISIBLE : View.GONE);
+            renderAll();
+            in.scrollTo(0, 0);
+            return;
+        }
+        /* Fade-through in two beats, the same motion everywhere in the app: the screen he is leaving goes
+           out first, then the new one arrives with a short shared-axis slide and settles to full size. */
+        for (int i = 0; i < 3; i++) {
+            ScrollView sv = screen(i);
+            sv.animate().cancel();
+            sv.setAlpha(1f); sv.setTranslationX(0f); sv.setScaleX(1f); sv.setScaleY(1f);
+        }
+        final float shift = ui.dp(22) * dir;
+        out.animate().alpha(0f).translationX(-shift * 0.4f).setDuration(110)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .withEndAction(new Runnable() {
+                    @Override public void run() {
+                        out.setVisibility(View.GONE);
+                        out.setAlpha(1f); out.setTranslationX(0f);
+                        renderAll();
+                        in.setVisibility(View.VISIBLE);
+                        in.scrollTo(0, 0);
+                        in.setAlpha(0f);
+                        in.setTranslationX(shift);
+                        in.setScaleX(0.97f); in.setScaleY(0.97f);
+                        in.animate().alpha(1f).translationX(0f).scaleX(1f).scaleY(1f)
+                                .setDuration(220)
+                                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                                .start();
+                    }
+                }).start();
     }
 
     void cycleTheme() {
@@ -355,26 +415,33 @@ public class MainActivity extends Activity {
         LinearLayout card = ui.card();
         wrap.addView(card);
 
-        /* The entry card's heading, a step bigger than the rest of the card so the screen says what it is
-           at a glance: 15sp to 18sp, and nothing fixed around it, so the card grows with the text and the
-           heading may take two lines at a large system font. */
-        card.addView(ui.text("تسجيل الخام من ميدان العمل", 18f, ui.ink, true));
+        /* The entry card's heading, the largest thing on the screen: 30sp, free to wrap over as many lines
+           as it needs. Nothing around it is fixed, so the card grows to hold it and the subtitle keeps its
+           place underneath. */
+        /* 26sp: measured against the bundled face, the line is 314dp wide there, which fits the card on a
+           393dp screen with room to spare and still fits a 360dp screen (318dp of card). At 30sp it measured
+           363dp and wrapped, which is what he asked me to fix. */
+        TextView entryHead = ui.text("تسجيل الخام من ميدان العمل", 26f, ui.ink, true);
+        /* The heaviest weight the system font offers, in the primary ink: the heading has to read as a
+           headline against the muted subtitle under it, not as another label. */
+        entryHead.setTypeface(ui.typeface(true));
+        card.addView(entryHead);
         TextView hint = ui.text("اختار نوع الخام، وبعده العامل والكمية بالطن، وبعدين الميدان والجودة.", 11.5f, ui.ink2, false);
         LinearLayout.LayoutParams hlp = ui.matchWrap();
         hlp.topMargin = ui.dp(3);
         card.addView(hint, hlp);
 
-        card.addView(ui.label("نوع الخام"));
+        card.addView(fieldLabel("نوع الخام", 0));
         typeSeg = ui.row();
-        typeSeg.setBackground(ui.round(ui.surf2, 13));
+        typeSeg.setBackground(ui.round(ui.surf2, 14, ui.edge, 1f));
         typeSeg.setPadding(ui.dp(3), ui.dp(3), ui.dp(3), ui.dp(3));
         card.addView(typeSeg);
 
-        card.addView(ui.label("العامل"));
+        card.addView(fieldLabel("العامل", R.drawable.ic_user));
         workerInput = new EditText(this);
         styleInput(workerInput, "اسم العامل", InputType.TYPE_CLASS_TEXT);
         workerInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT);
-        card.addView(fieldRow(workerInput, R.drawable.ic_user, null));
+        card.addView(fieldRow(workerInput, 0, null));
 
         warnBox = ui.column();
         warnBox.setVisibility(View.GONE);
@@ -396,16 +463,19 @@ public class MainActivity extends Activity {
         slp.topMargin = ui.dp(9);
         card.addView(suggestBox, slp);
 
-        card.addView(ui.label("الكمية (طن)"));
+        card.addView(fieldLabel("الكمية (طن)", R.drawable.ic_scale));
         tonsInput = new EditText(this);
         styleInput(tonsInput, "مثلاً ٢٠", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         tonsInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         card.addView(fieldRow(tonsInput, 0, st.unit));
 
-        card.addView(ui.label("ميدان العمل"));
+        card.addView(fieldLabel("ميدان العمل", R.drawable.ic_pin));
         LinearLayout pick = ui.row();
         pick.setBackground(ui.press(ui.round(ui.surface, 13, ui.line, 1.4f), ui.rippleColor()));
         pick.setPadding(ui.dp(13), 0, ui.dp(13), 0);
+        LinearLayout.LayoutParams pinLp = new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20));
+        pinLp.setMarginEnd(ui.dp(9));
+        pick.addView(ui.icon(R.drawable.ic_pin, ui.ink2, 20), pinLp);
         benchPickLabel = ui.text("لسه مختارناش ميدان العمل", 15f, ui.ink, false);
         benchPickLabel.setSingleLine(true);
         benchPickLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -414,9 +484,9 @@ public class MainActivity extends Activity {
         pick.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openBenchMenu(); }
         });
-        card.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(47)));
+        card.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(46)));
 
-        card.addView(ui.label("الجودة (اختياري)"));
+        card.addView(fieldLabel("الجودة (اختياري)", R.drawable.ic_tag));
 
         qualityChips = new Ui.Flow(this, ui.dp(6), true);
         card.addView(qualityChips);
@@ -432,6 +502,12 @@ public class MainActivity extends Activity {
         qActions.setGravity(Gravity.CENTER_VERTICAL);
         qActions.addView(qualityToggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         TextView qManage = ui.text("تعديل القيم", 12.5f, ui.ink2, true);
+        android.graphics.drawable.Drawable ed = getResources().getDrawable(R.drawable.ic_edit, null).mutate();
+        ed.setTint(ui.ink2);
+        int edz = ui.dp(13);
+        ed.setBounds(0, 0, edz, edz);
+        qManage.setCompoundDrawablesRelative(ed, null, null, null);
+        qManage.setCompoundDrawablePadding(ui.dp(5));
         qManage.setGravity(Gravity.CENTER);
         qManage.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
         qManage.setOnClickListener(new View.OnClickListener() {
@@ -448,7 +524,7 @@ public class MainActivity extends Activity {
         qualityWrap.setVisibility(View.GONE);
         qualityInput = new EditText(this);
         styleInput(qualityInput, "اكتب جودة جديدة", InputType.TYPE_CLASS_TEXT);
-        qualityWrap.addView(fieldRow(qualityInput, 0, null), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(47)));
+        qualityWrap.addView(fieldRow(qualityInput, 0, null), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(46)));
         LinearLayout.LayoutParams qwlp = ui.matchWrap();
         qwlp.topMargin = ui.dp(8);
         card.addView(qualityWrap, qwlp);
@@ -525,11 +601,29 @@ public class MainActivity extends Activity {
         e.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
     }
 
+    /** A field label with its small mark on the left of the words, as the reference draws it. */
+    View fieldLabel(String text, int iconRes) {
+        LinearLayout line = ui.row();
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp = ui.matchWrap();
+        lp.topMargin = ui.dp(8);
+        lp.bottomMargin = ui.dp(5);
+        line.setLayoutParams(lp);
+        /* The mark comes first, on the start side, so the label reads icon then name. */
+        if (iconRes != 0) {
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(ui.dp(14), ui.dp(14));
+            ilp.setMarginEnd(ui.dp(6));
+            line.addView(ui.icon(iconRes, ui.ink2, 14), ilp);
+        }
+        line.addView(ui.text(text, 12.5f, ui.ink2, true));
+        return line;
+    }
+
     LinearLayout fieldRow(EditText e, int iconRes, String trailing) {
         LinearLayout row = ui.row();
-        row.setBackground(ui.round(ui.surface, 13, ui.line, 1.4f));
-        row.setPadding(ui.dp(13), 0, ui.dp(13), 0);
-        row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(47)));
+        row.setBackground(ui.round(ui.surface, 14, ui.edge, 1f));
+        row.setPadding(ui.dp(14), 0, ui.dp(14), 0);
+        row.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(46)));
         if (iconRes != 0) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20));
             lp.setMarginEnd(ui.dp(9));
@@ -559,10 +653,20 @@ public class MainActivity extends Activity {
         for (final State.Item t : st.types) {
             boolean on = t.id.equals(st.lastType);
             /* the chosen type carries the accent exactly like a chosen quality chip or bench row */
-            TextView b = ui.text(t.name, 13.5f, on ? ui.ink : ui.ink2, true);
+            TextView b = ui.text(t.name, 13.5f, on ? ui.onAccent : ui.ink2, true);
+            /* The chosen type is filled gold, dark text and a dark mineral mark, so the choice is the
+               loudest thing in its own control. */
+            if (on) {
+                android.graphics.drawable.Drawable ore = getResources().getDrawable(R.drawable.ic_ore, null).mutate();
+                ore.setTint(ui.onAccent);
+                int os = ui.dp(15);
+                ore.setBounds(0, 0, os, os);
+                b.setCompoundDrawablesRelative(ore, null, null, null);
+                b.setCompoundDrawablePadding(ui.dp(6));
+            }
             b.setGravity(Gravity.CENTER);
-            b.setPadding(0, ui.dp(8), 0, ui.dp(8));
-            b.setBackground(ui.press(on ? ui.round(ui.soft, 10, ui.accent, 1.3f) : ui.round(Color.TRANSPARENT, 10), ui.rippleColor()));
+            b.setPadding(0, ui.dp(7), 0, ui.dp(7));
+            b.setBackground(ui.press(on ? ui.round(ui.accent, 11) : ui.round(Color.TRANSPARENT, 11), ui.rippleColor()));
             b.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { st.lastType = t.id; save(); renderAll(); }
             });
@@ -1003,46 +1107,62 @@ public class MainActivity extends Activity {
                 nameBox.addView(typeName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
             }
             top.addView(nameBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            card.addView(top);
+            /* The chips get their own strip under the name, in one geometry and with one gap, so they read
+               as a single band instead of three treatments, they never squeeze the name away, and they
+               wrap instead of colliding when the system font is large. */
+            /* Two groups on one strip. The count and the tonnage read together on the right, and the sort
+               chip stands on its own at the far left behind a clear gap, so it is never read as a third
+               figure. The pair keeps its own wrapping inside its half, so a large system font pushes those
+               two onto a second line instead of ever running into the sort chip. */
+            /* The strip answers one question first: how much. The total is the loudest thing in it, the
+               worker count sits beside it in the quiet grey, and the sort control stands on the far left,
+               so the row has a clear order instead of three chips of equal weight. */
+            LinearLayout chipStrip = ui.row();
+            chipStrip.setGravity(Gravity.CENTER_VERTICAL);
+            TextView total = ui.amount(State.fmt(st.typeTotal(type.id)), st.unit, 20f, 12f, ui.accent, ui.quiet);
+            total.setSingleLine(true);
+            chipStrip.addView(total, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             if (single) {
                 List<State.Row> only = st.rowsOf(type.id, typeBenches.get(0).id);
-                TextView onlyCount = ui.pill(State.fmt(only.size()) + " عامل", ui.surf2, ui.ink2, 0);
-                onlyCount.setPadding(ui.dp(7), ui.dp(4), ui.dp(7), ui.dp(4));
-                LinearLayout.LayoutParams oclp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                oclp.setMarginStart(ui.dp(6));
-                top.addView(onlyCount, oclp);
+                TextView count = ui.text(State.fmt(only.size()) + " عامل", 11f, ui.quiet, false);
+                count.setSingleLine(true);
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                clp.setMarginStart(ui.dp(12));
+                chipStrip.addView(count, clp);
             }
-            TextView typeTotal = ui.amount(State.fmt(st.typeTotal(type.id)), st.unit, 16f, 9.5f, ui.figures, ui.ink2);
-            LinearLayout.LayoutParams ttLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            ttLp.setMarginStart(ui.dp(10));
-            top.addView(typeTotal, ttLp);
-            final TextView sort = ui.pill(State.SORT_LABEL[sortIndex()], 0, ui.ink2, ui.line);
+            chipStrip.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+            final TextView sort = headChip(State.SORT_LABEL[sortIndex()], 0, ui.line);
+            sort.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f);
             sort.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { cycleSort(); }
             });
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            slp.setMarginStart(ui.dp(8));
-            top.addView(sort, slp);
-            card.addView(top);
+            LinearLayout.LayoutParams sortLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sortLp.setMarginStart(ui.dp(12));
+            chipStrip.addView(sort, sortLp);
+            LinearLayout.LayoutParams chipsLp = ui.matchWrap();
+            chipsLp.topMargin = ui.dp(8);
+            chipsLp.bottomMargin = ui.dp(10);
+            card.addView(chipStrip, chipsLp);
 
             for (State.Item bench : st.benches) {
                 List<State.Row> list = st.rowsOf(type.id, bench.id);
                 if (list.isEmpty()) continue;
                 if (!single) {
                 LinearLayout head = ui.row();
-                head.setPadding(0, ui.dp(9), 0, ui.dp(1));
+                head.setPadding(0, ui.dp(10), 0, ui.dp(4));
                 TextView benchName = ui.text(bench.name, 13.5f, ui.ink, true);
                 benchName.setGravity(Gravity.START);
                 benchName.setSingleLine(true);
                 benchName.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 head.addView(benchName, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-                TextView bt = ui.amount(State.fmt(State.sumTons(list)), st.unit, 15f, 9.5f, ui.figures, ui.ink2);
+                TextView bt = headChipAmount(State.sumTons(list), st.unit);
                 LinearLayout.LayoutParams btl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 btl.setMarginStart(ui.dp(8));
                 head.addView(bt, btl);
-                TextView countChip = ui.pill(State.fmt(list.size()) + " عامل", ui.surf2, ui.ink2, 0);
-                countChip.setPadding(ui.dp(7), ui.dp(4), ui.dp(7), ui.dp(4));
+                TextView countChip = headChip(State.fmt(list.size()) + " عامل", ui.surf2, 0);
                 LinearLayout.LayoutParams clp2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                clp2.setMarginStart(ui.dp(6));
+                clp2.setMarginStart(ui.dp(8));
                 head.addView(countChip, clp2);
                 card.addView(head);
                 }
@@ -1072,8 +1192,15 @@ public class MainActivity extends Activity {
                     card.addView(dup, dlp);
                 }
 
+                boolean firstRow = true;
                 for (final State.Row r : st.sortRowsFor(list, st.workerSort)) {
-                    card.addView(rowView(r));
+                    if (!firstRow) {
+                        View line = new View(this);
+                        line.setBackgroundColor(ui.line);
+                        card.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ui.dp(1)));
+                    }
+                    firstRow = false;
+                    card.addView(rowView(r), ui.matchWrap());
                 }
             }
             wrap.addView(card);
@@ -1081,12 +1208,48 @@ public class MainActivity extends Activity {
         benchesScroll.addView(wrap);
     }
 
+    /** One chip in a card header. Every chip in a header shares this geometry, so the row reads as one
+     *  band: same height, same radius, same padding, same type size and weight. A filled chip is a
+     *  readout and an outlined one is the sort control he can tap; that is the only difference. */
+    TextView headChip(CharSequence text, int fill, int stroke) {
+        TextView t = ui.text("", 12.5f, ui.ink2, true);
+        t.setText(text);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(ui.dp(11), ui.dp(6), ui.dp(11), ui.dp(6));
+        if (stroke != 0) t.setBackground(ui.press(ui.round(Color.TRANSPARENT, 999, stroke, 1.2f), ui.rippleColor()));
+        else t.setBackground(ui.round(fill, 999));
+        return t;
+    }
+
+    /** The tonnage readout: the number keeps the accent, the unit sits quieter beside it, and the pair
+     *  lives in the same chip shape as its neighbours instead of floating as bare text. */
+    TextView headChipAmount(double tons, String unit) {
+        String num = State.fmt(tons);
+        String full = num + "\u2009" + unit;
+        android.text.SpannableString sp = new android.text.SpannableString(full);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(ui.figures), 0, num.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(new android.text.style.RelativeSizeSpan(0.82f), num.length(), full.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(ui.ink2), num.length(), full.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return headChip(sp, ui.surf2, 0);
+    }
+
+    /** The tonnage column: wide enough for the widest value at this font scale, so every number in every
+     *  row lands on the same edge and none of them is ever ellipsized. */
+    int amountColumnWidth() {
+        android.graphics.Paint p = ui.text("", 16.5f, ui.ink, true).getPaint();
+        int digits = (int) Math.ceil(p.measureText("٠٠٠٠"));
+        int unit = (int) Math.ceil(p.measureText(st.unit) * 0.66f);
+        return Math.max(ui.dp(86), digits + unit + ui.dp(12));
+    }
+
     View rowView(final State.Row r) {
-        // one line per record, read right to left: the name, then the tonnage, then تعديل and حذف.
-        // The tonnage keeps a fixed column so every row in every bench puts the buttons in the same place.
-        LinearLayout row = ui.row();
-        row.setMinimumHeight(ui.dp(46));
-        row.setPadding(0, ui.dp(6), 0, ui.dp(6));
+        /* One record on the card's own surface: no pill inside a pill. The rows are separated by a hairline
+           the caller draws, and the only filled thing in a row is the tonnage, so it reads as the one control
+           here. If the value and the glyph would leave the name too little room at this font scale, the value
+           row drops under the name instead of squeezing it into a sliver. */
+        LinearLayout outer = ui.column();
+        outer.setPadding(0, ui.dp(12), 0, ui.dp(12));
 
         LinearLayout info = ui.column();
         info.setGravity(Gravity.CENTER_VERTICAL);
@@ -1096,38 +1259,110 @@ public class MainActivity extends Activity {
         info.addView(who);
         String q = st.qualityText(r);
         if (q.length() > 0) {
-            LinearLayout.LayoutParams qlp = ui.matchWrap();
-            qlp.topMargin = ui.dp(2);
-            TextView qv = ui.pill(q, ui.surf2, ui.ink2, 0);
-            qv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10.5f);
-            qv.setMaxWidth(ui.dp(160));
+            /* The tag is plain quiet text under the name: a pill inside a pill was one container too many. */
+            LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            qlp.topMargin = ui.dp(3);
+            TextView qv = ui.text(q, 10.5f, ui.quiet, false);
+            /* The tag sizes to its text on both axes: it may run to more than one line, and the pill
+               background grows with it, so the text is always inside its own background. It sits under
+               the name, never beside it, so a large system font can never squeeze the name. */
+            qv.setSingleLine(false);
+            qv.setMaxLines(3);
+            qv.setMaxWidth(ui.dp(200));
+            qv.setEllipsize(android.text.TextUtils.TruncateAt.END);
             info.addView(qv, qlp);
         }
-        row.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView tons = ui.amount(State.fmt(r.tons), st.unit, 17f, 9.5f, ui.figures, ui.ink2);
-        tons.setGravity(Gravity.END);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ui.dp(80), ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.setMarginEnd(ui.dp(8));
-        row.addView(tons, tlp);
-
-        TextView edit = ui.pill("تعديل", 0, ui.ink, ui.line);
-        edit.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
-        edit.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
-        edit.setOnClickListener(new View.OnClickListener() {
+        /* The tonnage is the edit affordance: the value first, a control second. Tapping the number opens
+           it for editing, and the pill keeps the press feedback so the tap is felt. It wears the app's
+           neutral surface like every other chip, and the digits take the app colour itself rather than the
+           tonnage fallback, which drops to plain ink when the accent swatch is red. */
+        TextView qty = rowPill(amountSpan(State.fmt(r.tons), st.unit, ui.accent, ui.quiet), ui.raised, 0, true);
+        qty.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { editRow(r); }
         });
-        TextView del = ui.pill("حذف", 0, ui.danger, ui.danger);
-        del.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f);
-        del.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+
+        /* A hairline inside the container, so delete reads as a separate action without leaving the pill. */
+        View hair = new View(this);
+        hair.setBackgroundColor(ui.line);
+
+        /* The trash hugs the left edge of the row, the same 11dp in as the name is on the right: a plain
+           ImageView of the glyph, not a text view with a compound drawable, which drew the glyph at the
+           start edge of its box and left a wide empty gutter on the outside. */
+        final FrameLayout del = new FrameLayout(this);
+        del.setBackground(ui.press(ui.round(Color.TRANSPARENT, 999), ui.rippleColor()));
+        del.addView(ui.icon(R.drawable.ic_trash, ui.quiet, 21),
+                new FrameLayout.LayoutParams(ui.dp(21), ui.dp(21), Gravity.CENTER));
+        del.setContentDescription("حذف");
         del.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { confirmDeleteRow(r); }
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMarginEnd(ui.dp(6));
-        row.addView(edit, lp);
-        row.addView(del, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        return row;
+
+        LinearLayout pills = ui.row();
+        pills.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        plp.setMarginEnd(ui.dp(9));
+        pills.addView(qty, plp);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ui.dp(1), ui.dp(23));
+        hlp.setMarginEnd(ui.dp(9));
+        pills.addView(hair, hlp);
+        pills.addView(del, new LinearLayout.LayoutParams(ui.dp(21), ui.dp(44)));
+        /* The glyph is 21dp wide but the tap target stays 44dp: the empty space between it and the divider
+           belongs to delete, so the icon can sit where it looks right without shrinking the target. */
+        pills.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int rr, int b, int ol, int ot, int orr, int ob) {
+                int right = Math.min(v.getWidth(), del.getRight() + ui.dp(23));
+                v.setTouchDelegate(new android.view.TouchDelegate(
+                        new android.graphics.Rect(del.getLeft(), del.getTop(), right, del.getBottom()), del));
+            }
+        });
+
+        /* How much room the value row leaves the name, measured at the size it will actually be drawn. */
+        int zero = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED);
+        pills.measure(zero, zero);
+        int avail = getResources().getDisplayMetrics().widthPixels - 2 * ui.dp(10) - 2 * ui.dp(11);
+        if (avail - pills.getMeasuredWidth() < ui.dp(110)) {
+            outer.addView(info, ui.matchWrap());
+            LinearLayout.LayoutParams slp = ui.matchWrap();
+            slp.topMargin = ui.dp(8);
+            outer.addView(pills, slp);
+            return outer;
+        }
+        outer.setOrientation(LinearLayout.HORIZONTAL);
+        outer.setGravity(Gravity.CENTER_VERTICAL);
+        outer.addView(info, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        outer.addView(pills, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return outer;
+    }
+
+    /** One pill in a record row: the value and both actions share this geometry, so the row is a family.
+     *  Colour is what differs between them, never shape. */
+    TextView rowPill(CharSequence text, int stroke, boolean tappable) {
+        return rowPill(text, Color.TRANSPARENT, stroke, tappable);
+    }
+
+    /** The same pill geometry with a fill instead of an outline: the tonnage sits in the app's own
+     *  neutral surface, the way every other chip in the app does, so it reads as one of them. */
+    TextView rowPill(CharSequence text, int fill, int stroke, boolean tappable) {
+        TextView t = ui.text("", 17.5f, ui.ink, true);
+        t.setText(text);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        t.setMinimumHeight(ui.dp(44));
+        android.graphics.drawable.Drawable bg = ui.round(fill, 999, stroke, stroke == 0 ? 0 : 1.2f);
+        t.setBackground(tappable ? ui.press(bg, ui.rippleColor()) : bg);
+        return t;
+    }
+
+    /** A figure with its unit as a quieter suffix on the same baseline, one ordinary space apart. */
+    CharSequence amountSpan(String number, String unit, int numColor, int unitColor) {
+        String full = number + " " + unit;
+        android.text.SpannableString sp = new android.text.SpannableString(full);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(numColor), 0, number.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(new android.text.style.RelativeSizeSpan(0.63f), number.length(), full.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(unitColor), number.length(), full.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sp;
     }
 
     int sortIndex() {
@@ -1210,10 +1445,10 @@ public class MainActivity extends Activity {
 
         // sizes read off his reference: both labels the same, both values the same, values clearly larger
         LinearLayout creamTile = ui.column();
-        creamTile.setBackground(ui.round(ui.cream, 12));
+        creamTile.setBackground(ui.round(ui.tileBg, 12));
         creamTile.setPadding(ui.dp(12), ui.dp(18), ui.dp(12), ui.dp(18));
-        creamTile.addView(ui.text("نوع الخام", 12.5f, ui.creamLabel, true));
-        TextView name = ui.text(typeName, 16.5f, ui.creamInk, true);
+        creamTile.addView(ui.text("نوع الخام", 12.5f, ui.tileLabel, true));
+        TextView name = ui.text(typeName, 16.5f, ui.tileInk, true);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams nlp = ui.matchWrap();
@@ -1226,7 +1461,13 @@ public class MainActivity extends Activity {
         darkTile.addView(ui.text("إجمالي التقدير", 12.5f, ui.ink2, true));
         LinearLayout.LayoutParams vlp = ui.matchWrap();
         vlp.topMargin = ui.dp(4);
-        darkTile.addView(ui.amount(State.fmt(tons), st.unit, 16.5f, 9.5f, ui.ink, ui.ink2), vlp);
+        /* The figure he gets asked about, so it is the loudest thing in the card: a step up from the
+           old 16.5sp and in the app's red. It may drop its unit to a second line at a large system
+           font rather than ever being clipped. */
+        TextView total = ui.amount(State.fmt(tons), st.unit, 21f, 11.5f, ui.danger, ui.ink2);
+        total.setSingleLine(false);
+        total.setMaxLines(2);
+        darkTile.addView(total, vlp);
 
         LinearLayout.LayoutParams a = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         a.setMarginEnd(ui.dp(4));
