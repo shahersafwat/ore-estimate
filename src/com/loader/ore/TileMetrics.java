@@ -1,4 +1,4 @@
-package com.shaher.ore;
+package com.loader.ore;
 
 /**
  * The tile's arithmetic, kept in one place and free of Android types so the app and the measurement

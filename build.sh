@@ -5,8 +5,10 @@ SDK=$HOME/sdk
 BT=$SDK/bt/android-14
 JAVA=$SDK/jdk/bin
 AJAR=$SDK/plat/android-35/android.jar
-KS=$SDK/ks/ore-native.jks
-KSP=$(cat $SDK/ks/pass.txt)
+# The signing key can be swapped from the environment (the update over the old app uses its debug key).
+KS=${ORE_KS:-$SDK/ks/ore-native.jks}
+ALIAS=${ORE_ALIAS:-ore}
+KSP=${ORE_KSP:-$(cat $SDK/ks/pass.txt)}
 VC=${1:-1}; VN=${2:-1.0.0}
 OUT=$R/out
 rm -rf "$OUT"; mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/gen"
@@ -36,7 +38,7 @@ echo "== package"
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
 (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
 $BT/zipalign -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
-$BT/apksigner sign --ks "$KS" --ks-key-alias ore --ks-pass "pass:$KSP" --key-pass "pass:$KSP" \
+$BT/apksigner sign --ks "$KS" --ks-key-alias $ALIAS --ks-pass "pass:$KSP" --key-pass "pass:$KSP" \
   --out "$OUT/ore-native.apk" "$OUT/aligned.apk"
 $BT/apksigner verify --print-certs "$OUT/ore-native.apk" | head -4
 ls -la "$OUT/ore-native.apk"

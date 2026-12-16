@@ -1,4 +1,4 @@
-package com.shaher.ore;
+package com.loader.ore;
 
 import android.app.Activity;
 import android.app.Dialog;

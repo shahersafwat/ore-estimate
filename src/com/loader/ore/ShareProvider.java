@@ -1,4 +1,4 @@
-package com.shaher.ore;
+package com.loader.ore;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;

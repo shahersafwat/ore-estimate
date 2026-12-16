@@ -1,4 +1,4 @@
-package com.shaher.ore;
+package com.loader.ore;
 
 import android.app.Activity;
 import android.content.ContentValues;
@@ -71,11 +71,15 @@ public class MainActivity extends Activity {
     boolean workerFocused = false, suggestSuppressed = false;
 
     SharedPreferences ledger, bk;
+    /** True when this install took over the old WebView app's store. The seed rewrites in load() are
+     *  for fresh installs only and must never touch a store that came from his real app. */
+    boolean adoptedOldStore = false;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         ledger = getSharedPreferences("ledger", MODE_PRIVATE);
         bk = getSharedPreferences("bk", MODE_PRIVATE);
+        adoptedOldStore = adoptOldStore();
         st = load();
         backupTick();
         buildRoot();
@@ -102,23 +106,55 @@ public class MainActivity extends Activity {
         dv.setSystemUiVisibility(flags);
     }
 
+    /**
+     * The old app (com.loader.ore up to 1.9.6) kept its whole estimate in this same SharedPreferences
+     * file, key "rows", in the same JSON shape this app reads. Because the package id and the signing
+     * key are now its own, an update over it already opens his records: nothing is copied, renamed or
+     * moved, and nothing of his is deleted.
+     *
+     * This runs once, on the first launch of this build, and does two things before the app writes
+     * anything: it keeps a verbatim copy of the string it found (a file in the app's private files dir
+     * plus a copy under the backup prefs), and it records that the store is his real one, so the
+     * fresh-install seed rewrites stay away from it. The original string is left in place untouched.
+     */
+    boolean adoptOldStore() {
+        if (bk.getBoolean("adopted", false)) return true;
+        String raw = "";
+        try { raw = ledger.getString("rows", ""); } catch (Exception ignore) { }
+        if (raw == null) raw = "";
+        String stamp = State.fmtStamp(System.currentTimeMillis());
+        if (raw.trim().length() >= 4) {
+            try {
+                java.io.File f = new java.io.File(getFilesDir(), "old-ledger-" + stamp.replace(' ', '-').replace(':', '-') + ".json");
+                java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                out.write(raw.getBytes("UTF-8"));
+                out.close();
+            } catch (Exception ignore) { }
+            try {
+                bk.edit().putString("old-raw", raw.substring(0, Math.min(400000, raw.length())))
+                        .putString("old-raw-at", stamp).commit();
+            } catch (Exception ignore) { }
+        }
+        bk.edit().putBoolean("adopted", true).putString("adopted-at", stamp).commit();
+        return true;
+    }
+
     State load() {
         String raw = ledger.getString("rows", "");
         if (raw == null || raw.length() < 4) return State.fresh();
         try {
             State s = State.normalize(Json.parse(raw));
             boolean dirty = false;
-            /* An install that never recorded anything can still be carrying the bench names older
-               builds seeded. Drop them once, so the list starts empty like a fresh install.
-               Skipped the moment he has a record, so his own names are never touched. */
-            if (s.rows.isEmpty() && State.isUntouchedSeed(s.benches, State.OLD_SEED_BENCHES)) {
+            /* These two rewrites modernise the seeds of a fresh install. A store that came from the old
+               app is his live data, so they are skipped there: his lists stay exactly as he left them. */
+            if (!adoptedOldStore && s.rows.isEmpty() && State.isUntouchedSeed(s.benches, State.OLD_SEED_BENCHES)) {
                 s.benches.clear();
                 s.lastBench = null;
                 dirty = true;
             }
             /* The quality seeds became two values. Bring an untouched three-value list forward,
                but only when no record carries any of those values, so nothing he used is lost. */
-            if (State.isUntouchedSeed(s.qualities, State.OLD_SEED_QUALITIES) && !s.anyRowUsesQuality(s.qualities)) {
+            if (!adoptedOldStore && State.isUntouchedSeed(s.qualities, State.OLD_SEED_QUALITIES) && !s.anyRowUsesQuality(s.qualities)) {
                 s.qualities.clear();
                 for (int i = 0; i < State.SEED_QUALITIES.length; i++)
                     s.qualities.add(new State.Item("q" + (i + 1), State.SEED_QUALITIES[i]));
@@ -224,7 +260,8 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.setMarginStart(ui.dp(10));
         titles.setLayoutParams(tlp);
-        titles.addView(ui.text("تقدير الخام", 17f, ui.ink, true));
+        /* The app's name comes from the resource, so an English phone shows it in English here too. */
+        titles.addView(ui.text(getString(R.string.app_name), 17f, ui.ink, true));
         titles.addView(ui.text("تقدير إنتاج الخام بالطن", 11f, ui.ink2, false));
         brand.addView(titles);
         bar.addView(brand, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -2244,7 +2281,7 @@ public class MainActivity extends Activity {
             fos.write(bytes);
             fos.flush();
             fos.close();
-            return Uri.parse("content://com.shaher.ore.files" + f.getAbsolutePath());
+            return Uri.parse("content://com.loader.ore.files" + f.getAbsolutePath());
         } catch (Exception e) {
             return null;
         }
@@ -2327,7 +2364,7 @@ public class MainActivity extends Activity {
             while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
             in.close();
             fos.close();
-            Uri uri = Uri.parse("content://com.shaher.ore.files" + out.getAbsolutePath());
+            Uri uri = Uri.parse("content://com.loader.ore.files" + out.getAbsolutePath());
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("application/vnd.android.package-archive");
             i.putExtra(Intent.EXTRA_STREAM, uri);
