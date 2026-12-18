@@ -51,3 +51,9 @@ No Gradle, no AndroidX: `build.sh` drives aapt2, javac, d8, zipalign and apksign
 
 Output is `out/ore-native.apk`. The SDK layout and the JVM tests are in [BUILD.md](BUILD.md).
 The signing key is not in this repository, and every build of this package must use the same key so an update installs over the old app.
+
+---
+
+## الترخيص / License
+
+MIT — شوف [LICENSE](LICENSE) / see [LICENSE](LICENSE).
